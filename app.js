@@ -251,11 +251,35 @@ const heading = (title, more = "") =>
   `<div class="sectionTitle"><h2>${t(title)}</h2>${more ? '<a href="' + route(more) + '">' + t("See more") + " →</a>" : ""}</div>`;
 const grid = (arr) =>
   `<div class="tiles">${arr.map((i) => card(i)).join("")}</div>`;
+function storyRail() {
+  return `<section class="storyRail" aria-label="${t("More stories")}">
+    <div class="railHead"><h2>${t("More stories")}</h2>
+      <button aria-controls="storyTrack" aria-label="${t("Previous stories")}" disabled>${icon("prev")}</button>
+      <button aria-controls="storyTrack" aria-label="${t("Next stories")}">${icon("next")}</button>
+    </div>
+    <div class="storyTrack" id="storyTrack">${[10, 7, 29, 8, 18, 12].map(i => card(i)).join("")}</div>
+  </section>`;
+}
+function setupRail(track) {
+  const [prev, next] = track.parentNode.querySelectorAll("[aria-controls]");
+  const update = () => {
+    prev.disabled = track.scrollLeft < 1;
+    next.disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 1;
+  };
+  [prev, next].forEach((button, i) => {
+    button.onclick = () => {
+      const step = track.children[1].offsetLeft - track.children[0].offsetLeft;
+      track.scrollBy({left: i ? step : -step});
+    };
+  });
+  track.addEventListener("scroll", update, {passive: true});
+  new ResizeObserver(update).observe(track);
+}
 function home() {
   return `<div class="newsfront">
- <section>${heading("Top Stories")}<div class="topgrid">${card(0, "hero")}<div class="secondary">${card(10)}${card(7)}</div></div></section>
+ <section>${heading("Top Stories")}${card(0, "hero")}${storyRail()}</section>
  <aside class="updates">${heading("Latest News", "Latest")}<ol>${latest
-   .slice(0, 6)
+   .slice(0, 8)
    .map(
      (i) =>
        `<li><a href="?story=${i}"><div class="when">${stamp(i)}</div>${stories[i][1]}</a></li>`,
@@ -264,7 +288,7 @@ function home() {
  <section class="newsband"><div class="sectionTitle"><h2>${t("Trending News")}</h2><small>${t("Editor’s picks")}</small></div>
  <div class="ranked">${[25, 3, 13, 28].map((i, n) => `<a href="?story=${i}"><div class="rankPhoto">${photo(i)}<span>0${n + 1}</span></div><div><b>${t(stories[i][0])}</b>${stories[i][1]}<div class="when">${stamp(i)}</div></div></a>`).join("")}</div></section>
  <section class="newsband">${heading("Punjab News", "Punjab")}${grid([12, 9, 5, 15])}</section>
- <section class="newsband">${heading("City News")}<div class="filters">${Object.keys(
+ <section class="newsband" id="cities">${heading("City News")}<div class="filters">${Object.keys(
    cities,
  )
    .map(
@@ -334,36 +358,32 @@ function videos() {
 </div></section>`;
 }
 function directory() {
-  const group = (title, content) =>
-    `<section><h3>${title}</h3>${content}</section>`;
-  const sections = (arr) => arr.map(navLink).join("");
-  const topics = (arr) => arr.map(linkStory).join("");
-  return (
-    group(
-      "Masala Vibes Punjab",
-      sections(["Home"]) +
-        '<a href="https://masalavibespunjab.com/aboutus.php">About us</a><a href="https://masalavibespunjab.com/contactus.php">Contact us</a><a href="https://masalavibespunjab.com/">Original edition ↗</a><a href="./#videos">Videos</a><button onclick="panel(\'Saved stories\')">Saved stories</button>',
-    ) +
-    group(
-      "News sections",
-      sections([
-        "Punjab",
-        "India",
-        "World",
-        "Politics",
-        "Business",
-        "Health",
-        "Crime",
-        "Religion",
-        "Entertainment",
-        "Sports",
-      ]),
-    ) +
-    group("Punjab cities", topics([0, 1, 6, 28])) +
-    group("In focus", topics([17, 16, 25, 7])) +
-    group("Latest News", topics(latest.slice(0, 4))) +
-    group("From the archive", topics([10, 26, 12, 15]))
-  );
+  const sections = arr => arr.map(navLink).join("");
+  const topics = arr => arr.map(linkStory).join("");
+  const places = Object.keys(cities).map(city =>
+    `<a href="./?city=${encodeURIComponent(city)}#cities">${t(city)}</a>`).join("");
+  return `<section>
+    <h3>Masala Vibes Punjab</h3>${navLink("Home")}
+    <a href="https://masalavibespunjab.com/aboutus.php">About us</a>
+    <a href="https://masalavibespunjab.com/contactus.php">Contact us</a>
+    <a href="https://masalavibespunjab.com/">Original edition</a>
+    <h3>Search</h3>
+    <button onclick="panel('Search')">Search headlines and topics</button>
+    <button onclick="panel('Saved stories')">Saved stories</button>
+    <h3>Videos</h3><a href="./#videos">Video News</a>
+  </section>
+  <section><h3>News sections</h3>
+    <a href="?section=Latest">Latest News</a>${sections(categories.slice(1))}
+  </section>
+  <section><h3>Punjab cities</h3>${places}
+    <h3>Punjab News</h3>${topics([9, 12, 5])}
+  </section>
+  <section><h3>From the archive</h3>${topics([10, 26, 15, 11, 18])}</section>
+  <div class="footerNews">
+    <section class="footerPicks"><h3>Trending News</h3>${topics([25, 3, 13, 28])}</section>
+    <section class="footerPicks"><h3>In focus</h3>${topics([17, 0, 7, 21])}</section>
+    <section class="footerLatest"><h3>Latest News</h3><div>${topics(latest.slice(0, 8))}</div></section>
+  </div>`;
 }
 function detail(i) {
   const [cat, title] = stories[i];
@@ -420,9 +440,13 @@ document.addEventListener(
 if (language !== "en")
   reels.forEach((r) => (r[2] = t(r[0]) + " · " + t("Photo briefings")));
 main.innerHTML = render();
+if ($("#storyTrack")) setupRail($("#storyTrack"));
 if (!page.has("story") && topic === "Home" && location.hash === "#videos")
   requestAnimationFrame(() => $("#videos").scrollIntoView());
-if ($("#places")) selectCity("All cities");
+if ($("#places")) {
+  const city = page.get("city");
+  selectCity(Object.hasOwn(cities, city) ? city : "All cities");
+}
 localize($("header"));
 if (language !== "en") {
   $("#large").title = t("Reading size");
