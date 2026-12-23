@@ -1492,7 +1492,7 @@ aside.updates {
   display: flex;
   gap: 12px;
 }
-.ranked span {
+.rankPhoto span {
   font: 700 26px var(--editorial);
   color: #65768c;
 }
@@ -1838,4 +1838,84 @@ aside.updates {
     padding-top: 20px;
     border-top: var(--fine);
   }
+}
+.newsfront aside.updates {
+  background:#f1f5fa;
+  border:0;
+  padding:clamp(18px,1.65vw,24px);
+  border-radius:5px;
+}
+.updates .sectionTitle {flex-wrap:wrap}
+.updates li+li {border-color:#d2dbe6}
+.ranked a {flex-direction:column;gap:14px}
+.rankPhoto {position:relative;overflow:hidden}
+.rankPhoto img {width:100%;aspect-ratio:16/9;object-fit:cover;object-position:center 30%}
+.rankPhoto img[src$="/13.webp"] {object-position:center 17%}
+.rankPhoto span {position:absolute;bottom:0;left:0;background:var(--ink);color:white;padding:5px 10px;font-size:19px;border-left:3px solid var(--red)}
+@media(max-width:760px){
+  .ranked a {display:grid;grid-template-columns:34% 1fr;align-items:start}
+  .rankPhoto img {aspect-ratio:4/3}
+  .rankPhoto span {font-size:14px;padding:3px 6px}
+}
+
+/* Two-column mobile reading layout */
+@media (max-width: 760px) {
+  main :is(.secondary,.tiles,.ranked,.world,.archive,.updates ol,.twins,.playlist) {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:22px 14px;
+    align-items:stretch;
+  }
+  main .secondary {border-top:var(--fine);padding-top:18px}
+  main .tile:not(.hero), main .tile:not(.hero)+.tile {
+    display:flex;flex-direction:column;
+    grid-column:auto;margin:0;padding:0;border:0;min-width:0;
+  }
+  main .tile:not(.hero)>a, main .ranked a {display:block}
+  main .tile:not(.hero) img,main .rankPhoto img {
+    aspect-ratio:16/10;width:100%;object-fit:cover;margin:0 0 10px;
+  }
+  main .rankPhoto img {margin:0}
+  .rankPhoto {margin-bottom:10px}
+  main .tile:not(.hero) h3,main .ranked a,main .updates li a:not(.sectionTitle a) {
+    font:650 clamp(15px,4.1vw,18px)/1.46 var(--editorial);
+    letter-spacing:0;overflow-wrap:anywhere;text-wrap:pretty;
+  }
+  main .updates li a:not(.sectionTitle a) {font:500 16px/1.45 var(--reading)}
+  main .tile:not(.hero) .meta,main .ranked .when,main .updates .when {
+    font:13px/1.45 var(--reading);margin:0;gap:2px;
+  }
+  main .tile:not(.hero) .meta {margin-top:auto;padding-top:7px}
+  main .tile:not(.hero) .meta button{flex:none;min-width:30px}
+  main .ranked .when {padding-top:8px}
+  main .ranked a{display:flex;gap:0;min-width:0}
+  main .ranked a>div:last-child {display:flex;flex-direction:column;flex:1}
+  main .ranked .when {margin-top:auto}
+  main .updates .when {margin-bottom:6px}
+  main .tile b, main .ranked b {font-size:11px;letter-spacing:.055em}
+  main:lang(hi) .tile b,main:lang(pa) .tile b,main:lang(hi) .ranked b,main:lang(pa) .ranked b {font-size:14px;letter-spacing:0}
+  main.newsfront aside.updates,main .newsfront aside.updates{padding:16px 12px}
+  main .updates li+li {margin:0;padding:0;border:0}
+  main .updates li:nth-child(n+3){border-top:var(--fine);padding-top:14px}
+  main .updates ol{row-gap:14px}
+  main .twins>section+section{padding:0;border:0}
+  main .twins .sectionTitle{display:block}
+  main .twins .sectionTitle h2{font-size:clamp(16px,4.35vw,21px);gap:5px}
+  main .twins .sectionTitle a {display:inline-block;margin-top:4px}
+  main .twins .tile+.tile {margin-top:16px;padding-top:16px;border-top:var(--fine)}
+  main .playlist strong{grid-column:1/-1}
+  main .playlist button {flex-direction:column;align-items:start;justify-content:start;margin:0}
+  main .playlist img {width:100%}
+  main .playlist{gap:12px}
+  main .filters {flex-wrap:nowrap;overflow:auto;scrollbar-width:thin}
+  main .filters button {flex:none}
+  .large main .tile:not(.hero) h3,.large main .ranked a,.large main .updates li a:not(.sectionTitle a){font-size:19px}
+}
+
+@media (min-width:761px) {
+  .updates ol li:nth-child(6) {display:none}
+}
+@media (max-width:480px) {
+  :is(.tile:not(.hero), .updates, .ranked) .stampDivider {display:none}
+  :is(.tile:not(.hero), .updates, .ranked) .stampClock {display:block}
 }

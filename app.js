@@ -155,7 +155,7 @@ function stamp(i) {
     localDate(
       date.toLocaleString(locale, { ...opts, timeZone: "Asia/Kolkata" }),
     );
-  return `<time datetime="${iso}+05:30">${format({ day: "numeric", month: "short", year: "numeric" })} · ${format({ hour: "numeric", minute: "2-digit", hour12: true })} IST</time>`;
+  return `<time datetime="${iso}+05:30">${format({ day: "numeric", month: "short", year: "numeric" })}<span class="stampDivider"> · </span><span class="stampClock">${format({ hour: "numeric", minute: "2-digit", hour12: true })} IST</span></time>`;
 }
 const route = (c) => (c === "Home" ? "./" : "?section=" + c);
 const navLink = (c) =>
@@ -255,14 +255,14 @@ function home() {
   return `<div class="newsfront">
  <section>${heading("Top Stories")}<div class="topgrid">${card(0, "hero")}<div class="secondary">${card(10)}${card(7)}</div></div></section>
  <aside class="updates">${heading("Latest News", "Latest")}<ol>${latest
-   .slice(0, 5)
+   .slice(0, 6)
    .map(
      (i) =>
        `<li><a href="?story=${i}"><div class="when">${stamp(i)}</div>${stories[i][1]}</a></li>`,
    )
    .join("")}</ol></aside></div>
  <section class="newsband"><div class="sectionTitle"><h2>${t("Trending News")}</h2><small>${t("Editor’s picks")}</small></div>
- <div class="ranked">${[25, 3, 13, 28].map((i, n) => `<a href="?story=${i}"><span>0${n + 1}</span><div><b>${t(stories[i][0])}</b>${stories[i][1]}<div class="when">${stamp(i)}</div></div></a>`).join("")}</div></section>
+ <div class="ranked">${[25, 3, 13, 28].map((i, n) => `<a href="?story=${i}"><div class="rankPhoto">${photo(i)}<span>0${n + 1}</span></div><div><b>${t(stories[i][0])}</b>${stories[i][1]}<div class="when">${stamp(i)}</div></div></a>`).join("")}</div></section>
  <section class="newsband">${heading("Punjab News", "Punjab")}${grid([12, 9, 5, 15])}</section>
  <section class="newsband">${heading("City News")}<div class="filters">${Object.keys(
    cities,
