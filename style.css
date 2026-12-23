@@ -1939,7 +1939,7 @@ aside.updates {
 .newsfront .hero img {width:100%;aspect-ratio:2/1;object-position:center 32%}
 .railHead {display:flex;align-items:center;gap:8px;margin:20px 0 14px;border-top:var(--fine);padding-top:16px}
 .railHead h2 {margin-right:auto;font:800 20px/1.3 var(--editorial)}
-.railHead button {display:grid;place-items:center;width:36px;height:36px;border:1px solid #bac5d3;border-radius:50%}
+.railHead button {display:grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid #bac5d3;border-radius:50%}
 .railHead button:disabled {opacity:.38;cursor:default}
 .railHead button:enabled:hover {background:var(--ink);color:white}
 .storyTrack {
@@ -1955,7 +1955,6 @@ aside.updates {
 @media(max-width:760px){
   .storyTrack {--gap:14px;grid-auto-columns:calc((100% - var(--gap))/2)}
   .newsfront .hero img {aspect-ratio:16/9}
-  .railHead button {width:40px;height:40px}
 }
 
 /* Newspaper directory */
