@@ -19,13 +19,54 @@ const icon = (k) =>
 document
   .querySelectorAll("[data-icon]")
   .forEach((e) => e.insertAdjacentHTML("afterbegin", icon(e.dataset.icon)));
-$("time").textContent = new Date().toLocaleDateString("en-US", {
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "Asia/Kolkata",
-});
+const page = new URLSearchParams(location.search);
+let language = page.get("lang");
+try {
+  language ||= localStorage.mvpLanguage;
+} catch {}
+if (!["en", "hi", "pa"].includes(language)) language = "en";
+document.documentElement.lang = language;
+const picker = $("#language");
+picker.value = language;
+picker.onchange = () => {
+  const u = new URL(location.href);
+  u.searchParams.set("lang", picker.value);
+  location.assign(u);
+};
+const t = (key) =>
+  language === "en" ? key : (messages[key]?.[language === "hi" ? 0 : 1] ?? key);
+const escapeText = (str) =>
+  str.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+function localize(root) {
+  if (language === "en") return;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const node = walk.currentNode,
+      key = node.data.trim();
+    if (messages[key]) node.data = node.data.replace(key, t(key));
+  }
+  for (const el of root.querySelectorAll("[aria-label]"))
+    el.ariaLabel = t(el.ariaLabel);
+}
+const large = $("#large");
+function resizeText(on) {
+  document.body.classList.toggle("large", on);
+  large.setAttribute("aria-pressed", on);
+  large.textContent = on ? "A−" : "A+";
+  try {
+    localStorage.mvpLarge = String(on);
+  } catch {}
+}
+large.onclick = () => resizeText(!document.body.classList.contains("large"));
+try {
+  localStorage.mvpLanguage = language;
+  resizeText(localStorage.mvpLarge === "true");
+} catch {}
+const topic = page.get("section") || "Home";
 const ids = stories.map((_, i) => i);
+const latest = ids
+  .filter((i) => archive[i])
+  .sort((a, b) => archive[b][0].localeCompare(archive[a][0]));
 const categories = [
   "Home",
   "Punjab",
@@ -38,25 +79,87 @@ const categories = [
   "Health",
   "Crime",
   "Religion",
+  "Lifestyle",
 ];
-const latest = [2, 3, 4, 5, 6, 7];
-const dates = {
-  2: 21,
-  3: 21,
-  4: 20,
-  5: 20,
-  6: 20,
-  7: 19,
-  12: 5,
-  13: 5,
-  14: 4,
-  15: 6,
+stories[2][0] = "Health";
+stories[11][1] = "Jagtar Singh Sanghera announces departure from AAP";
+stories[3][1] =
+  "CT University wins silver and bronze at national wushu championships";
+stories[0][1] =
+  "At Amritsar’s Golden Temple, service begins in the langar hall";
+stories[2][1] =
+  "Punjab takes drug prevention training to students and teachers";
+stories[2][2] =
+  "Health Minister Balbir Singh outlined a prevention programme for schools and support for people in recovery.";
+const content = ids.map((i) => {
+  const [headline, p1, p2, e1, e2] = editions[i];
+  const [cat, title, start, img] = stories[i];
+  const hi = archive[i] ? [hindiHeadlines[i], ...archive[i][2]] : features[i];
+  const [name, ...paragraphs] =
+    language === "hi"
+      ? hi
+      : language === "pa"
+        ? [headline, p1, p2]
+        : [title, start, e1, e2];
+  stories[i] = [cat, escapeText(name), paragraphs.join(" "), img];
+  return paragraphs.map(escapeText);
+});
+const locale = language === "pa" ? "en-IN" : language + "-IN";
+const localDate = (date) =>
+  language === "pa"
+    ? date.replace(
+        /Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec/,
+        (m) =>
+          ({
+            Jan: "ਜਨ",
+            Feb: "ਫ਼ਰ",
+            Mar: "ਮਾਰਚ",
+            Apr: "ਅਪ੍ਰੈ",
+            May: "ਮਈ",
+            Jun: "ਜੂਨ",
+            Jul: "ਜੁਲਾ",
+            Aug: "ਅਗ",
+            Sep: "ਸਤੰ",
+            Sept: "ਸਤੰ",
+            Oct: "ਅਕਤੂ",
+            Nov: "ਨਵੰ",
+            Dec: "ਦਸੰ",
+          })[m],
+      )
+    : date;
+const intro = {
+  en: "From the marble walkway around the sarovar to the shared meal in the langar hall, volunteers make a daily ritual of welcoming strangers.",
+  hi: "सरोवर की परिक्रमा से लेकर लंगर में साथ बैठकर भोजन करने तक, हर कदम पर दिखाई देती है सेवा की परंपरा।",
+  pa: "ਸਰੋਵਰ ਦੀ ਪਰਿਕਰਮਾ ਤੋਂ ਲੈ ਕੇ ਲੰਗਰ ਦੀ ਪੰਗਤ ਤੱਕ ਸੇਵਾਦਾਰ ਹਰ ਰੋਜ਼ ਸੰਗਤ ਦਾ ਸਵਾਗਤ ਕਰਦੇ ਹਨ।",
 };
-const page = new URLSearchParams(location.search);
-const topic = page.get("section") || "Home";
+
+$("time").textContent = new Date().toLocaleDateString(locale, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Kolkata",
+});
+$("time").textContent = localDate($("time").textContent);
+function stamp(i) {
+  if (!archive[i])
+    return (
+      "<span>" +
+      t(i === 0 ? "Feature" : "Guide") +
+      " · " +
+      t("Undated") +
+      "</span>"
+    );
+  const iso = archive[i][0];
+  const date = new Date(iso + "+05:30");
+  const format = (opts) =>
+    localDate(
+      date.toLocaleString(locale, { ...opts, timeZone: "Asia/Kolkata" }),
+    );
+  return `<time datetime="${iso}+05:30">${format({ day: "numeric", month: "short", year: "numeric" })} · ${format({ hour: "numeric", minute: "2-digit", hour12: true })} IST</time>`;
+}
 const route = (c) => (c === "Home" ? "./" : "?section=" + c);
 const navLink = (c) =>
-  `<a href="${route(c)}" ${!page.has("story") && topic === c ? 'aria-current="page"' : ""}>${c}</a>`;
+  `<a href="${route(c)}" ${!page.has("story") && topic === c ? 'aria-current="page"' : ""}>${t(c)}</a>`;
 $("#nav").innerHTML = categories.slice(1, 10).map(navLink).join("");
 
 $("#nav [aria-current]")?.scrollIntoView({
@@ -83,18 +186,11 @@ function save(i) {
 
 const photo = (i) =>
   `<img src="images/${stories[i][3]}.webp" alt="" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>`;
-const label = (i) => `<b>${stories[i][0]}</b>`;
-const meta = (i) =>
-  `<div class="meta">${dates[i] ? "Dec " + dates[i] + ", 2026" : i === 0 ? "Amritsar · Feature" : i === 17 ? "Canada · Student guide" : "Masala Vibes Punjab"}<button data-save="${i}" aria-label="Save story" aria-pressed="${saved.includes(i)}" onclick="save(${i})">${icon("save")}</button></div>`;
-function card(i, type = "plain") {
-  const [, title, desc] = stories[i],
-    lead = type === "lead",
-    tag = lead ? "h1" : "h3";
-  return `<article class="${type}"><a href="?story=${i}">${photo(i)}${label(i)}<${tag}>${title}</${tag}>${lead ? "<p>" + desc + "</p>" : ""}</a>${meta(i)}${lead ? '<a class="action" href="?story=' + i + '">Learn more →</a>' : ""}</article>`;
-}
+const label = (i) => "<b>" + t(stories[i][0]) + "</b>";
 const row = (i) =>
-  `<a class="row" href="?story=${i}">${photo(i)}<div>${label(i)}${stories[i][1]}</div></a>`;
-const list = (arr) => arr.map(row).join("") || "<p>No stories found.</p>";
+  `<a class="row" href="?story=${i}">${photo(i)}<div>${label(i)}${stories[i][1]}<div class="when">${stamp(i)}</div></div></a>`;
+const list = (arr) =>
+  arr.map(row).join("") || "<p>" + t("No stories found.") + "</p>";
 function panel(name) {
   body.innerHTML =
     '<h2 id="panelTitle">' +
@@ -109,14 +205,20 @@ function panel(name) {
         : '<input type="search" placeholder="Search headlines and topics" aria-label="Search stories"><div id="results" aria-live="polite">' +
           list(ids) +
           "</div>");
+  localize(body);
   box.showModal();
   if ($("input")) {
+    $("input").placeholder = t("Search headlines and topics");
     $("input").focus();
     $("input").oninput = (e) =>
       ($("#results").innerHTML = list(
         ids.filter((i) =>
-          stories[i]
-            .slice(0, 3)
+          [
+            t(stories[i][0]),
+            ...stories[i].slice(0, 3),
+            editions[i][0],
+            archive[i]?.[1] || "",
+          ]
             .join(" ")
             .toLowerCase()
             .includes(e.target.value.trim().toLowerCase()),
@@ -124,18 +226,75 @@ function panel(name) {
       ));
   }
 }
-const heading = (text, c) =>
-  `<div class="heading"><h2>${text}</h2>${c ? '<a href="' + route(c) + '" aria-label="See more ' + c + '">See more →</a>' : ""}</div>`;
+const bookmark = (i) =>
+  `<button data-save="${i}" aria-label="${t("Save story")}" aria-pressed="${saved.includes(i)}" onclick="save(${i})">${icon("save")}</button>`;
 const linkStory = (i) => `<a href="?story=${i}">${stories[i][1]}</a>`;
-function tile(i, mode = "") {
+function card(i, mode = "") {
   const tag = mode === "hero" ? "h1" : "h3";
-  return `<article class="tile ${mode}"><a href="?story=${i}">${photo(i)}<${tag}>${stories[i][1]}</${tag}></a>${mode === "hero" ? meta(i) : ""}</article>`;
+  return `<article class="tile ${mode}"><a href="?story=${i}">${photo(i)}<div class="tiletext"><b>${t(stories[i][0])}</b><${tag}>${stories[i][1]}</${tag}>${mode === "hero" ? "<p>" + intro[language] + "</p>" : ""}</div></a><div class="meta">${stamp(i)}${bookmark(i)}</div></article>`;
 }
-const brief = (items) =>
-  `<div class="brief">${items.map(linkStory).join("")}</div>`;
-const minis = (items) => items.map((i) => tile(i, "mini")).join("");
-const desk = (name, slug) =>
-  `<h2 class="desk"><a href="${route(slug)}">${name} <span>›</span></a></h2>`;
+const cities = {
+  "All cities": [29, 6, 26, 19],
+  Mohali: [26, 16],
+  Ludhiana: [1, 29, 20, 19, 9, 21, 18, 7],
+  Amritsar: [0],
+  "Fatehgarh Sahib": [6],
+  Hoshiarpur: [13, 12, 14, 15, 24, 27],
+};
+function selectCity(key) {
+  $("#places").innerHTML = cities[key].map((i) => card(i, "small")).join("");
+  document
+    .querySelectorAll("[data-city]")
+    .forEach((el) => el.setAttribute("aria-pressed", el.dataset.city === key));
+}
+const heading = (title, more = "") =>
+  `<div class="sectionTitle"><h2>${t(title)}</h2>${more ? '<a href="' + route(more) + '">' + t("See more") + " →</a>" : ""}</div>`;
+const grid = (arr) =>
+  `<div class="tiles">${arr.map((i) => card(i)).join("")}</div>`;
+function home() {
+  return `<div class="newsfront">
+ <section>${heading("Top Stories")}<div class="topgrid">${card(0, "hero")}<div class="secondary">${card(10)}${card(7)}</div></div></section>
+ <aside class="updates">${heading("Latest News", "Latest")}<ol>${latest
+   .slice(0, 5)
+   .map(
+     (i) =>
+       `<li><a href="?story=${i}"><div class="when">${stamp(i)}</div>${stories[i][1]}</a></li>`,
+   )
+   .join("")}</ol></aside></div>
+ <section class="newsband"><div class="sectionTitle"><h2>${t("Trending News")}</h2><small>${t("Editor’s picks")}</small></div>
+ <div class="ranked">${[25, 3, 13, 28].map((i, n) => `<a href="?story=${i}"><span>0${n + 1}</span><div><b>${t(stories[i][0])}</b>${stories[i][1]}<div class="when">${stamp(i)}</div></div></a>`).join("")}</div></section>
+ <section class="newsband">${heading("Punjab News", "Punjab")}${grid([12, 9, 5, 15])}</section>
+ <section class="newsband">${heading("City News")}<div class="filters">${Object.keys(
+   cities,
+ )
+   .map(
+     (key) =>
+       `<button data-city="${key}" onclick="selectCity(this.dataset.city)">${t(key)}</button>`,
+   )
+   .join(
+     "",
+   )}</div><div id="places" class="tiles" aria-live="polite"></div></section>
+ <section class="newsband">${heading("India & World")}<div class="world">${card(16, "wide")}${card(17, "wide")}</div></section>
+ ${videos()}
+ ${[
+   ["Politics", [8, 21, 11], "Business", [1, 25]],
+   ["Sports", [20, 18, 19], "Entertainment", [29, 13]],
+   ["Health", [4, 6, 2], "Lifestyle", [24, 14, 27]],
+ ]
+   .map(
+     ([a, left, b, right]) =>
+       `<div class="newsband twins">${[
+         [a, left],
+         [b, right],
+       ]
+         .map(
+           ([name, items]) =>
+             `<section>${heading(name, name)}${items.map((i) => card(i, "wide")).join("")}</section>`,
+         )
+         .join("")}</div>`,
+   )
+   .join("")}`;
+}
 const reels = [
   ["Punjab", 12, "Faith and community at Khuralgarh Sahib"],
   ["Sports", 18, "Punjab on the national stage"],
@@ -168,38 +327,11 @@ function playClip(n) {
     );
 }
 function videos() {
-  return `<section id="videos"><h2 class="desk">Videos <span>›</span></h2><div class="cinema">
+  return `<section id="videos">${heading("Video News")}<div class="cinema">
 <div><video controls playsinline preload="none" aria-label="Silent photo briefing" id="player" poster="images/16.webp" src="clips/Punjab.mp4"></video><h3 id="caption">${reels[0][2]}</h3>
 <details><summary>Read headlines</summary><div class="brief" id="transcript">${[12, 15, 27].map(linkStory).join("")}</div></details></div>
-<div class="playlist"><strong>Photo briefings</strong>${reels.map(([name, id, title], n) => `<button aria-pressed="${n === 0}" onclick="playClip(${n})">${photo(id)}<span>${title}<small>${name} · 0:18</small></span></button>`).join("")}</div>
+<div class="playlist"><strong>Photo briefings</strong>${reels.map(([name, id, title], n) => `<button aria-pressed="${n === 0}" onclick="playClip(${n})">${photo(id)}<span>${title}<small>${t(name)} · 0:18</small></span></button>`).join("")}</div>
 </div></section>`;
-}
-function home() {
-  return `<div class="edition">
-<div class="paper">
-<div class="opening">${tile(0, "hero")}<div>${tile(10)}${brief([8, 21])}</div><div>${tile(13)}${brief([29, 11])}</div></div>
-<div class="band four">${[7, 17, 1, 16].map((i) => tile(i)).join("")}</div>
-<div class="band three">${tile(12)}${tile(28)}${brief([5, 22, 23])}</div>
-<div class="band three compact">${minis([26, 9, 6, 15, 27, 3])}</div>
-<div class="band three">${brief([2, 14, 25])}${tile(24)}${tile(4)}</div>
-<section class="band">${desk("Across Punjab", "Punjab")}<div class="four">${[8, 29, 21, 6].map((i) => tile(i)).join("")}</div></section>
-${videos()}
-</div>
-<aside class="rail">
-<section>${desk("Latest News", "Latest")}${brief([2, 3, 4])}<a class="see" href="?section=Latest">See more →</a></section>
-<section><h2 class="desk"><a href="#videos"><i></i> Watch Videos</a></h2><a class="teaser" href="#videos" onclick="playClip(1)">${photo(18)}<span>▶</span></a><a href="#videos" onclick="playClip(1)">Punjab sports in 18 seconds</a></section>
-<section>${desk("Other Stories", "Punjab")}${brief([27, 19, 11, 28, 16])}</section>
-<section>${desk("Politics", "Politics")}${minis([8, 21])}</section>
-<section>${desk("Health", "Health")}${minis([4, 6])}</section>
-<section><h2 class="desk">Ludhiana services</h2><div class="brief"><a href="https://www.timeanddate.com/weather/india/ludhiana">Local weather forecast ↗</a><a href="https://airquality.cpcb.gov.in/AQI_India/">Check air quality with CPCB ↗</a><a href="https://ludhiana.nic.in/">District announcements ↗</a></div></section>
-<section>${desk("Business", "Business")}${minis([25, 1])}</section>
-</aside>
-</div>
-<div class="pair band">
-<section>${desk("Entertainment", "Entertainment")}<div class="duo">${tile(13)}${tile(29, "mini")}</div></section>
-<section>${desk("Life & Culture", "Religion")}<div class="duo">${tile(0)}<div>${minis([12, 14, 24])}</div></div></section>
-</div>
-<section class="band">${desk("Sports", "Sports")}<div class="sportline">${tile(20)}<div>${minis([18, 3])}</div><div>${minis([19, 7])}</div><div class="sportlinks"><strong>Explore sports</strong><a href="https://kheloindia.gov.in/">Khelo India ↗</a><a href="https://www.bcci.tv/">India cricket fixtures ↗</a><a href="https://olympics.com/en/">Olympic sports ↗</a></div></div></section>`;
 }
 function directory() {
   const group = (title, content) =>
@@ -229,27 +361,25 @@ function directory() {
     ) +
     group("Punjab cities", topics([0, 1, 6, 28])) +
     group("In focus", topics([17, 16, 25, 7])) +
-    group("Latest news", topics([2, 3, 4, 5])) +
+    group("Latest News", topics(latest.slice(0, 4))) +
     group("From the archive", topics([10, 26, 12, 15]))
   );
 }
 function detail(i) {
-  const [cat, title, desc] = stories[i];
-  const extra =
-    i === 0
-      ? `<p>At the heart of Amritsar, a causeway leads pilgrims across the sarovar to the shrine. Visitors cover their heads, leave their shoes outside and wash their feet before entering the complex.</p><p>In the langar hall, volunteers serve vegetarian meals to anyone who comes through the doors. Sitting side by side on the floor, visitors share a meal in a daily expression of equality and service.</p>`
-      : i === 17
-        ? `<p>Start by checking Canada’s list of designated learning institutions. Check the specific programme too, as a school’s listing alone does not guarantee eligibility for a post-graduation work permit.</p><p>Before applying, review the current requirements for proof of funds and whether you need a provincial or territorial attestation letter. Requirements depend on your circumstances and can change.</p><a class="action" href="${canada}">Government of Canada permit guide ↗</a>`
-        : `<a class="action" href="https://masalavibespunjab.com/${links[i - 1]}">Read the original report in Hindi ↗</a>`;
-  document.title = title + " | Masala Vibes Punjab";
-  $("meta[name=description]").content = desc;
-  return `<article class="detail"><a href="./">← Home</a> / <a href="${route(cat)}">${cat}</a><h1>${title}</h1>${meta(i)}${photo(i)}<p>${desc}</p>${extra}</article><section class="block">${heading("More stories")}<div class="desks">${[
-    0, 12, 7, 17,
-  ]
-    .filter((j) => j !== i)
-    .slice(0, 3)
-    .map((j) => card(j))
-    .join("")}</div></section>`;
+  const [cat, title] = stories[i];
+  document.title = title.replaceAll("&amp;", "&") + " | Masala Vibes Punjab";
+  $("meta[name=description]").content = content[i][0].slice(0, 160);
+  const paragraphs = (arr) => arr.map((p) => "<p>" + p + "</p>").join("");
+  const source = archive[i]
+    ? `<a class="action" href="https://masalavibespunjab.com/${links[i - 1]}">${t("Original report")} ↗</a>`
+    : i === 17
+      ? `<a class="action" href="${canada}">${t("Government of Canada permit guide")} ↗</a>`
+      : "";
+  const full =
+    language !== "hi" && archive[i]
+      ? `<details class="original"><summary>${t("Full report in Hindi")}</summary><div lang="hi">${paragraphs(archive[i][2].map(escapeText))}</div></details>`
+      : "";
+  return `<article class="detail"><a href="./">← ${t("Home")}</a> / <a href="${route(cat)}">${t(cat)}</a><h1>${title}</h1><div class="meta"><span>${archive[i] ? t("Published") + " · " : ""}${stamp(i)}</span>${bookmark(i)}</div>${photo(i)}${paragraphs(content[i])}${full}${source}</article><section class="newsband">${heading("More stories")}${grid(latest.filter((j) => j !== i).slice(0, 4))}</section>`;
 }
 function render() {
   let story = page.get("story");
@@ -263,13 +393,17 @@ function render() {
         : ids.filter(
             (i) =>
               stories[i][0] === topic ||
+              (topic === "Lifestyle" &&
+                [0, 1, 12, 14, 15, 24, 27].includes(i)) ||
               (topic === "Punjab" && ![16, 17].includes(i)),
           );
-    document.title = topic + " News | Masala Vibes Punjab";
+    document.title =
+      (topic === "Latest" ? t("Latest News") : t(topic)) +
+      " | Masala Vibes Punjab";
     return (
       "<h1>" +
-      topic +
-      ' News</h1><div class="archive">' +
+      (topic === "Latest" ? t("Latest News") : t(topic)) +
+      '</h1><div class="archive">' +
       results.map((i) => card(i)).join("") +
       "</div>"
     );
@@ -283,17 +417,40 @@ document.addEventListener(
   },
   true,
 );
+if (language !== "en")
+  reels.forEach((r) => (r[2] = t(r[0]) + " · " + t("Photo briefings")));
 main.innerHTML = render();
+if (!page.has("story") && topic === "Home" && location.hash === "#videos")
+  requestAnimationFrame(() => $("#videos").scrollIntoView());
+if ($("#places")) selectCity("All cities");
+localize($("header"));
+if (language !== "en") {
+  $("#large").title = t("Reading size");
+  document.querySelector(".skip").textContent =
+    language === "pa" ? "ਖ਼ਬਰਾਂ ਪੜ੍ਹੋ" : "खबरों पर जाएँ";
+}
+if ($("#videos")) localize($("#videos"));
+
 $("#footlinks").innerHTML = directory();
+localize($("footer"));
+if (language !== "en") {
+  $(".legal p").innerHTML =
+    "<strong>" +
+    t("Disclaimer") +
+    "</strong> · " +
+    (language === "pa"
+      ? "ਇਸ ਐਡੀਸ਼ਨ ਵਿੱਚ ਪੁਰਾਣੀਆਂ ਰਿਪੋਰਟਾਂ ਅਤੇ ਨਮੂਨਾ ਲੇਖ ਸ਼ਾਮਲ ਹਨ। ਮੌਜੂਦਾ ਜਾਣਕਾਰੀ ਲਈ ਸਰਕਾਰੀ ਸਰੋਤ ਵੇਖੋ।"
+      : "इस संस्करण में पुरानी रिपोर्ट और नमूना लेख हैं। वर्तमान जानकारी के लिए आधिकारिक स्रोत देखें।");
+}
 function startWire() {
   const viewport = $(".stream"),
     track = $(".track"),
     control = $("#motion");
-  const items = [4, 7, 8, 1, 12, 14];
+  const items = latest.slice(0, 7);
   for (const id of items) {
     const link = document.createElement("a");
     link.href = "?story=" + id;
-    link.textContent = stories[id][1];
+    link.innerHTML = stories[id][1];
     track.append(link);
   }
   const copy = track.cloneNode(true);
@@ -307,8 +464,8 @@ function startWire() {
         .map(
           (el, i) =>
             el.textContent +
-            (el.href && links[items[i - 2] - 1]
-              ? " https://masalavibespunjab.com/" + links[items[i - 2] - 1]
+            (el.href && links[items[i] - 1]
+              ? " https://masalavibespunjab.com/" + links[items[i] - 1]
               : ""),
         )
         .join("\n\n"),
@@ -362,4 +519,7 @@ function startWire() {
   requestAnimationFrame(frame);
 }
 startWire();
-document.querySelector("#year").textContent = new Date().toLocaleDateString("en-IN", {year:"numeric", timeZone:"Asia/Kolkata"});
+document.querySelector("#year").textContent = new Date().toLocaleDateString(
+  "en-IN",
+  { year: "numeric", timeZone: "Asia/Kolkata" },
+);
